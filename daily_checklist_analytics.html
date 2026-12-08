@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101827">
+<title>Daily Checklist & Analytics</title>
+<style>
+:root{--bg:#0b1220;--panel:#121d2e;--panel2:#19283d;--text:#edf3fb;--muted:#9aabc0;--line:#2a3a50;--accent:#39b7a5;--blue:#6399ef;--orange:#f0b45c;--red:#df737c}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:Arial,sans-serif}
+header{padding:22px 16px;background:linear-gradient(135deg,#13243a,#123b43);border-bottom:1px solid var(--line)}
+header h1{margin:0 0 6px;font-size:23px}header p{margin:0;color:#c0d2df;font-size:13px}
+main{max-width:1000px;margin:auto;padding:15px;display:grid;gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:15px;min-width:0}
+h2{font-size:16px;margin:0 0 13px}.muted,.small{color:var(--muted);font-size:12px;line-height:1.5}
+.row{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+input,select,button{font:inherit;border-radius:9px}
+input,select{background:#0c1727;color:var(--text);border:1px solid var(--line);padding:12px;min-width:0}
+button{border:0;padding:11px 14px;background:var(--accent);color:#06211e;font-weight:700;cursor:pointer}
+button.secondary{background:var(--panel2);color:var(--text);border:1px solid var(--line)}
+button.danger{background:#51272d;color:#ffdada}
+#taskText{flex:1 1 180px}#category{flex:1 1 120px}
+.datebar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.datebar input{flex:1;min-width:160px}
+.metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.metric{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px}
+.metric strong{display:block;font-size:22px;margin-bottom:4px}.metric span{font-size:11px;color:var(--muted)}
+.progress{height:10px;background:#26364a;border-radius:20px;overflow:hidden;margin-top:10px}.progress>div{height:100%;width:0;background:var(--accent);transition:width .2s}
+.task{display:flex;align-items:center;gap:9px;padding:12px 0;border-bottom:1px solid var(--line)}.task:last-child{border-bottom:0}
+.task input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent);flex:none}
+.taskname{flex:1;overflow-wrap:anywhere}.task.done .taskname{text-decoration:line-through;color:var(--muted)}
+.tag{font-size:10px;color:#9edbd2;background:#183b3b;padding:4px 7px;border-radius:20px;white-space:nowrap}
+.task-actions{display:flex;gap:5px}.task-actions button{padding:7px 9px;font-size:11px}
+#empty{text-align:center;color:var(--muted);padding:22px 5px}
+.charts{display:grid;grid-template-columns:1fr;gap:14px}
+.chartbox{background:#0d1828;border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0}
+.chartbox h3{font-size:13px;margin:0 0 8px}.chartbox canvas{width:100%;height:220px;display:block}
+.pie-layout{display:flex;align-items:center;justify-content:center;gap:18px;flex-wrap:wrap;min-height:220px}
+#pieCanvas{width:180px;height:180px;max-width:55%}
+.legend{display:grid;gap:9px;font-size:12px;color:var(--muted)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+.file-actions button{flex:1 1 145px}#fileInput{display:none}
+#notice{font-size:12px;color:#9edbd2;min-height:16px;margin-top:8px}
+@media(min-width:700px){main{padding:22px}.charts{grid-template-columns:1.35fr 1fr}.card{padding:18px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>▣ Daily Checklist</h1>
+  <p>Plan each day, tick off tasks and review your progress with charts.</p>
+</header>
+<main>
+  <section class="card">
+    <div class="datebar">
+      <div style="flex:1"><div class="muted">CHECKLIST DATE</div><input id="dayPicker" type="date" style="width:100%"></div>
+      <button class="secondary" id="todayBtn">Today</button>
+    </div>
+    <p class="small" id="dayLabel" style="margin-bottom:0"></p>
+  </section>
+
+  <section class="card">
+    <h2>Daily overview</h2>
+    <div class="metrics">
+      <div class="metric"><strong id="totalMetric">0</strong><span>Total tasks</span></div>
+      <div class="metric"><strong id="doneMetric">0</strong><span>Completed</span></div>
+      <div class="metric"><strong id="rateMetric">0%</strong><span>Completion rate</span></div>
+    </div>
+    <div class="progress"><div id="progressBar"></div></div>
+    <p class="small" id="progressCaption">No tasks added for this day yet.</p>
+  </section>
+
+  <section class="card">
+    <h2>Add a task for this day</h2>
+    <div class="row">
+      <input id="taskText" type="text" maxlength="180" placeholder="What do you need to do today?">
+      <input id="category" type="text" maxlength="40" placeholder="Category" value="General">
+      <button id="addBtn">Add task</button>
+    </div>
+    <p class="small">Tasks are saved separately for each date. Choose another date above to view or prepare that day's list.</p>
+  </section>
+
+  <section class="card">
+    <div class="row" style="justify-content:space-between">
+      <h2 style="margin:0">Tasks for selected day</h2>
+      <select id="filter" aria-label="Filter tasks">
+        <option value="all">All tasks</option><option value="active">Pending</option><option value="done">Completed</option>
+      </select>
+    </div>
+    <div id="taskList"></div>
+    <div id="empty">No tasks for this date. Add your first task above.</div>
+    <div class="row" style="margin-top:12px">
+      <button class="secondary" id="clearDone">Clear completed</button>
+      <button class="secondary" id="clearDay">Clear this day</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Daily performance charts</h2>
+    <p class="small">The bar graph compares completed and pending tasks over the last seven days. The pie chart shows the selected day's task status.</p>
+    <div class="charts">
+      <div class="chartbox">
+        <h3>Last 7 days — completed vs pending</h3>
+        <canvas id="barCanvas" role="img" aria-label="Bar graph of completed and pending tasks over the last seven days"></canvas>
+      </div>
+      <div class="chartbox">
+        <h3>Selected day — task distribution</h3>
+        <div class="pie-layout">
+          <canvas id="pieCanvas" role="img" aria-label="Pie chart of completed and pending tasks"></canvas>
+          <div class="legend">
+            <div><span class="dot" style="background:#39b7a5"></span>Completed <b id="pieDone">0</b></div>
+            <div><span class="dot" style="background:#6399ef"></span>Pending <b id="piePending">0</b></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Internal storage & backup</h2>
+    <p class="small">Your daily lists are stored in this browser on this device. Export a backup to keep a separate copy, or import a previous backup from your phone.</p>
+    <div class="row file-actions">
+      <button id="importBtn">Open / import backup</button>
+      <button id="exportBtn" class="secondary">Save backup file</button>
+      <button id="csvBtn" class="secondary">Export daily report</button>
+    </div>
+    <input id="fileInput" type="file" accept=".json,application/json">
+    <div id="notice" role="status" aria-live="polite"></div>
+    <p class="small">On Android, importing opens the system file picker. Saving downloads a backup file; use your phone's file manager to move it into a folder of your choice. This webpage cannot silently browse all phone folders.</p>
+  </section>
+</main>
+<script>
+(() => {
+"use strict";
+const KEY="daily_checklist_analytics_v2";
+const $=id=>document.getElementById(id);
+let store={}, selectedDate=localDate(), editingId=null;
+function localDate(d=new Date()){
+  const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,"0"),day=String(d.getDate()).padStart(2,"0");
+  return `${y}-${m}-${day}`;
+}
+function parseDate(s){const [y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d,12,0,0);}
+function tasks(){return store[selectedDate]||[];}
+function notify(msg){$("notice").textContent=msg;clearTimeout(notify.timer);notify.timer=setTimeout(()=>$("notice").textContent="",4000);}
+function persist(){try{localStorage.setItem(KEY,JSON.stringify({version:2,days:store}));}catch(e){notify("Local storage is full or unavailable. Export a backup.");}}
+function dayName(s){return parseDate(s).toLocaleDateString(undefined,{weekday:"long",year:"numeric",month:"long",day:"numeric"});}
+function render(){
+ const list=tasks(),done=list.filter(t=>t.done).length,total=list.length,pending=total-done,rate=total?Math.round(done/total*100):0;
+ $("dayLabel").textContent=dayName(selectedDate);
+ $("totalMetric").textContent=total;$("doneMetric").textContent=done;$("rateMetric").textContent=rate+"%";
+ $("progressBar").style.width=rate+"%";
+ $("progressCaption").textContent=total?`${done} of ${total} tasks completed`:"No tasks added for this day yet.";
+ $("pieDone").textContent=done;$("piePending").textContent=pending;
+ const filter=$("filter").value,shown=list.filter(t=>filter==="all"||(filter==="done"?t.done:!t.done));
+ const container=$("taskList");container.replaceChildren();$("empty").style.display=shown.length?"none":"block";
+ shown.forEach(t=>{
+  const row=document.createElement("div");row.className="task"+(t.done?" done":"");
+  const cb=document.createElement("input");cb.type="checkbox";cb.checked=!!t.done;cb.setAttribute("aria-label","Mark completed");
+  cb.addEventListener("change",()=>{t.done=cb.checked;persist();render();});
+  const name=document.createElement("span");name.className="taskname";name.textContent=t.text;
+  const tag=document.createElement("span");tag.className="tag";tag.textContent=t.category||"General";
+  const actions=document.createElement("div");actions.className="task-actions";
+  const edit=document.createElement("button");edit.className="secondary";edit.textContent="Edit";
+  edit.onclick=()=>{editingId=t.id;$("taskText").value=t.text;$("category").value=t.category||"General";$("addBtn").textContent="Update task";$("taskText").focus();};
+  const del=document.createElement("button");del.className="danger";del.textContent="Delete";
+  del.onclick=()=>{if(confirm("Delete this task?")){store[selectedDate]=tasks().filter(x=>x.id!==t.id);persist();render();}};
+  actions.append(edit,del);row.append(cb,name,tag,actions);container.append(row);
+ });
+ drawCharts();
+}
+function addTask(){
+ const text=$("taskText").value.trim();if(!text){alert("Enter a task first.");$("taskText").focus();return;}
+ const cat=$("category").value.trim()||"General";
+ if(!store[selectedDate])store[selectedDate]=[];
+ if(editingId){const t=tasks().find(x=>x.id===editingId);if(t){t.text=text;t.category=cat;}editingId=null;$("addBtn").textContent="Add task";}
+ else store[selectedDate].push({id:makeId(),text,category:cat,done:false});
+ $("taskText").value="";$("category").value="General";persist();render();$("taskText").focus();
+}
+function makeId(){return (crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random());}
+function setupCanvas(canvas,cssHeight){
+ const rect=canvas.getBoundingClientRect(),ratio=window.devicePixelRatio||1;
+ canvas.width=Math.max(1,Math.floor(rect.width*ratio));canvas.height=Math.floor(cssHeight*ratio);
+ const ctx=canvas.getContext("2d");ctx.scale(ratio,ratio);return {ctx,w:rect.width,h:cssHeight};
+}
+function drawCharts(){drawBars();drawPie();}
+function drawBars(){
+ const {ctx,w,h}=setupCanvas($("barCanvas"),220);ctx.clearRect(0,0,w,h);
+ const pad={l:30,r:10,t:14,b:38},cw=w-pad.l-pad.r,ch=h-pad.t-pad.b;
+ const days=[];for(let i=6;i>=0;i--){const d=parseDate(selectedDate);d.setDate(d.getDate()-i);const key=localDate(d);const a=store[key]||[];days.push({key,done:a.filter(x=>x.done).length,pending:a.filter(x=>!x.done).length});}
+ const max=Math.max(1,...days.map(x=>x.done+x.pending));const top=Math.ceil(max/2)*2||2;
+ ctx.font="10px Arial";ctx.textAlign="right";ctx.fillStyle="#9aabc0";ctx.strokeStyle="#2a3a50";ctx.lineWidth=1;
+ for(let n=0;n<=4;n++){const val=top*n/4,y=pad.t+ch-(n/4)*ch;ctx.beginPath();ctx.moveTo(pad.l,y);ctx.lineTo(w-pad.r,y);ctx.stroke();ctx.fillText(String(Math.round(val)),pad.l-6,y+3);}
+ const slot=cw/7,bw=Math.min(24,slot*.58);
+ days.forEach((d,i)=>{
+  const x=pad.l+i*slot+(slot-bw)/2,scale=ch/top,doneH=d.done*scale,pendingH=d.pending*scale;
+  ctx.fillStyle="#39b7a5";ctx.fillRect(x,pad.t+ch-doneH,bw,doneH);
+  ctx.fillStyle="#6399ef";ctx.fillRect(x,pad.t+ch-doneH-pendingH,bw,pendingH);
+  ctx.fillStyle="#9aabc0";ctx.textAlign="center";
+  const date=parseDate(d.key);ctx.fillText(date.toLocaleDateString(undefined,{weekday:"short"}),x+bw/2,h-19);
+  ctx.fillText(String(date.getDate()),x+bw/2,h-6);
+ });
+}
+function drawPie(){
+ const {ctx,w,h}=setupCanvas($("pieCanvas"),180);ctx.clearRect(0,0,w,h);
+ const a=tasks(),done=a.filter(t=>t.done).length,pending=a.length-done,total=a.length;
+ const cx=w/2,cy=h/2,r=Math.min(w,h)/2-7;
+ if(!total){ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.fillStyle="#26364a";ctx.fill();ctx.fillStyle="#9aabc0";ctx.font="12px Arial";ctx.textAlign="center";ctx.fillText("No tasks",cx,cy+4);return;}
+ let start=-Math.PI/2;
+ [[done,"#39b7a5"],[pending,"#6399ef"]].forEach(([v,color])=>{if(!v)return;const end=start+v/total*Math.PI*2;ctx.beginPath();ctx.moveTo(cx,cy);ctx.arc(cx,cy,r,start,end);ctx.closePath();ctx.fillStyle=color;ctx.fill();start=end;});
+ ctx.beginPath();ctx.arc(cx,cy,r*.52,0,Math.PI*2);ctx.fillStyle="#121d2e";ctx.fill();
+ ctx.fillStyle="#edf3fb";ctx.font="bold 22px Arial";ctx.textAlign="center";ctx.fillText(Math.round(done/total*100)+"%",cx,cy+5);
+ ctx.fillStyle="#9aabc0";ctx.font="10px Arial";ctx.fillText("DONE",cx,cy+20);
+}
+$("addBtn").onclick=addTask;
+$("taskText").addEventListener("keydown",e=>{if(e.key==="Enter")addTask();});
+$("filter").onchange=render;
+$("dayPicker").value=selectedDate;
+$("dayPicker").onchange=()=>{if(!$("dayPicker").value)return;selectedDate=$("dayPicker").value;editingId=null;$("taskText").value="";$("addBtn").textContent="Add task";render();};
+$("todayBtn").onclick=()=>{$("dayPicker").value=selectedDate=localDate();editingId=null;render();};
+$("clearDone").onclick=()=>{if(!tasks().some(t=>t.done))return notify("No completed tasks for this day.");if(confirm("Remove completed tasks from this day?")){store[selectedDate]=tasks().filter(t=>!t.done);persist();render();}};
+$("clearDay").onclick=()=>{if(!tasks().length)return;if(confirm("Delete every task for this date?")){delete store[selectedDate];persist();render();}};
+function download(name,data,type){const blob=new Blob([data],{type}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1200);}
+$("exportBtn").onclick=()=>{download("daily-checklist-backup.json",JSON.stringify({app:"Daily Checklist",version:2,exportedAt:new Date().toISOString(),days:store},null,2),"application/json");notify("Backup prepared. Check your Downloads folder.");};
+$("csvBtn").onclick=()=>{
+ const rows=[["Date","Task","Category","Status"]];
+ Object.keys(store).sort().forEach(date=>(store[date]||[]).forEach(t=>rows.push([date,t.text,t.category||"General",t.done?"Completed":"Pending"])));
+ const csv=rows.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");
+ download("daily-checklist-report.csv",csv,"text/csv;charset=utf-8");notify("Daily report prepared. Check Downloads.");
+};
+$("importBtn").onclick=()=>$("fileInput").click();
+$("fileInput").onchange=e=>{
+ const file=e.target.files[0];if(!file)return;const reader=new FileReader();
+ reader.onload=()=>{try{
+  const parsed=JSON.parse(reader.result),days=parsed.days;
+  if(!days||typeof days!=="object"||Array.isArray(days))throw Error("Invalid backup");
+  const clean={};Object.keys(days).forEach(date=>{if(/^\d{4}-\d{2}-\d{2}$/.test(date)&&Array.isArray(days[date]))clean[date]=days[date].filter(t=>t&&typeof t.text==="string").map(t=>({id:String(t.id||makeId()),text:t.text,category:String(t.category||"General"),done:!!t.done}));});
+  if(!confirm("Import this backup? It will replace all daily checklist data currently stored in this app."))return;
+  store=clean;persist();render();notify("Daily checklist backup imported.");
+ }catch(err){alert("Could not import this file. Please select a valid Daily Checklist JSON backup.");}
+ $("fileInput").value="";
+ };reader.onerror=()=>alert("Could not read this file.");reader.readAsText(file);
+};
+try{const raw=JSON.parse(localStorage.getItem(KEY)||"{}");store=raw.days&&typeof raw.days==="object"?raw.days:{};}catch(e){store={};}
+window.addEventListener("resize",drawCharts);
+render();
+})();
+</script>
+</body>
+</html>
